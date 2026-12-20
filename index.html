@@ -1,0 +1,1015 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1">
+<meta name="theme-color" content="#1d2330">
+<link rel="manifest" href="manifest.json">
+<link rel="icon" href="icon.svg" type="image/svg+xml">
+<title>Lager Ford Transit</title>
+<style>
+:root{--bg:#f4f5f7;--card:#fff;--fg:#1d2330;--muted:#6b7280;--primary:#1f6feb;--in:#16a34a;--out:#dc2626;--warn:#d97706;--border:#e5e7eb}
+*{box-sizing:border-box}
+body{margin:0;font-family:system-ui,-apple-system,Segoe UI,Roboto,sans-serif;background:var(--bg);color:var(--fg);font-size:16px}
+header{background:#1d2330;color:#fff;padding:12px 16px;position:sticky;top:0;z-index:5}
+header h1{margin:0;font-size:18px}
+nav{display:flex;background:#fff;border-bottom:1px solid var(--border);position:sticky;top:46px;z-index:4}
+nav button{flex:1;padding:12px 4px;border:0;background:none;font-size:14px;color:var(--muted);border-bottom:3px solid transparent}
+nav button.active{color:var(--primary);border-bottom-color:var(--primary);font-weight:600}
+main{padding:12px;max-width:720px;margin:0 auto}
+.card{background:var(--card);border:1px solid var(--border);border-radius:12px;padding:14px;margin-bottom:12px}
+label{display:block;font-size:13px;color:var(--muted);margin:8px 0 4px}
+input{width:100%;padding:12px;font-size:16px;border:1px solid #cbd5e1;border-radius:8px;background:#fff}
+input[type=checkbox]{width:auto}
+button.btn{padding:12px 14px;border:0;border-radius:8px;font-size:16px;background:var(--primary);color:#fff;cursor:pointer}
+button.in{background:var(--in)} button.out{background:var(--out)} button.ghost{background:#e5e7eb;color:var(--fg)}
+.row{display:flex;gap:8px;flex-wrap:wrap}
+.row>*{flex:1}
+.big{font-size:22px;font-weight:700}
+.muted{color:var(--muted);font-size:13px}
+.warn{color:var(--warn);font-weight:600}
+video{width:100%;border-radius:10px;background:#000;max-height:50vh;margin-top:10px}
+table{width:100%;border-collapse:collapse;font-size:14px}
+td,th{padding:8px 4px;border-bottom:1px solid var(--border);text-align:left;vertical-align:top}
+.hidden{display:none}
+.toast{position:fixed;bottom:16px;left:50%;transform:translateX(-50%);background:#1d2330;color:#fff;padding:12px 18px;border-radius:10px;z-index:9;opacity:0;transition:opacity .2s;max-width:90%;pointer-events:none}
+.toast.show{opacity:1}
+@media print{
+  html,body{height:auto!important;overflow:visible!important;margin:0!important;padding:0!important;background:#fff!important}
+  body *:not(:has(.druck)):not(.druck):not(.druck *){display:none!important}
+  .druck{box-shadow:none!important;border:0!important;background:#fff!important;margin:0!important;padding:0!important;width:100%!important}
+  .druck pre{font-size:12pt}
+  .druck button{display:none!important}
+  @page{size:A4;margin:15mm}
+}
+</style>
+</head>
+<body>
+<header><h1>📦 Lager Ford Transit</h1></header>
+<nav>
+  <button data-tab="scan" class="active" onclick="tab('scan')">Scannen</button>
+  <button data-tab="artikel" onclick="tab('artikel')">Artikel</button>
+  <button data-tab="bew" onclick="tab('bew')">Bewegungen</button>
+  <button data-tab="auf" onclick="tab('auf')">Aufträge</button>
+  <button data-tab="quit" onclick="tab('quit')">Quittung</button>
+  <button data-tab="test" onclick="tab('test')">Test</button>
+  <button data-tab="daten" onclick="tab('daten')">Daten</button>
+</nav>
+<main>
+
+<section data-tab="scan">
+  <div class="card">
+    <label style="display:flex;align-items:center;gap:8px;margin-top:10px"><input id="autoBak" type="checkbox"> Auto-Sicherung nach jeder Buchung (JSON-Datei speichern)</label>
+    <label>Barcode (Scanner tippt hier ein, oder manuell)</label>
+    <div class="row">
+      <input id="bcInput" inputmode="numeric" placeholder="Scanner hier aktiv – oder Code eintippen" onkeydown="if(event.key==='Enter'){const v=this.value;this.value='';handleCode(v);}">
+      <button class="btn" onclick="const v=$('#bcInput').value;$('#bcInput').value='';handleCode(v)">Suchen</button>
+    </div>
+  </div>
+  <div class="card">
+    <label>Artikel suchen (Name, Artikelnr., Barcode)</label>
+    <input id="scanSuche" placeholder="🔍 Suchen" oninput="suchePerName()">
+    <div id="scanTreffer" style="margin-top:8px"></div>
+  </div>
+  <div id="ergebnis"></div>
+</section>
+
+<section data-tab="artikel" class="hidden">
+  <div class="card">
+    <h3 id="formTitel" style="margin-top:0">Neuer Artikel</h3>
+    <label>Barcode</label><input id="f_barcode" inputmode="numeric">
+    <label>Artikelnummer</label><input id="f_artnr">
+    <label>Bezeichnung</label><input id="f_name">
+    <div class="row">
+      <div><label>Preis (€)</label><input id="f_preis" type="number" step="0.01" min="0"></div>
+      <div><label>Bestand</label><input id="f_bestand" type="number" step="1" min="0"></div>
+    </div>
+    <label>Mindestbestand (Warnung ab diesem Wert)</label><input id="f_min" type="number" step="1" min="0">
+    <input id="f_neu" type="hidden" value="1">
+    <div class="row" style="margin-top:12px">
+      <button class="btn" onclick="saveArtikel()">Speichern</button>
+      <button class="btn ghost" onclick="formReset()">Leeren</button>
+    </div>
+  </div>
+  <div class="card">
+    <input id="suche" placeholder="🔍 Suchen (Name, Artikelnr., Barcode)" oninput="renderListe()">
+    <div id="liste" style="margin-top:10px"></div>
+  </div>
+</section>
+
+<section data-tab="auf" class="hidden">
+  <div class="card">
+    <h3 style="margin-top:0">Neuer Auftrag</h3>
+    <label>Bezeichnung / Kunde</label><input id="a_name">
+    <label>Datum</label><input id="a_datum" type="date">
+    <label style="display:flex;align-items:center;gap:8px;margin-top:10px"><input id="a_test" type="checkbox" style="width:auto"> Testauftrag (bucht keinen Bestand ab, zählt nicht in Summen)</label>
+    <div style="margin-top:12px"><button class="btn" onclick="auftragAnlegen()">Auftrag anlegen</button></div>
+  </div>
+  <div class="card"><div id="auftragListe"></div></div>
+  <div id="auftragDetail"></div>
+  <div class="card" style="margin-top:12px">
+    <h3 style="margin-top:0">Tagesübersicht (abgeschlossene Aufträge)</h3>
+    <label>Tag</label><input id="tagDatum" type="date" onchange="renderTages()">
+    <div id="tagesListe" style="margin-top:10px"></div>
+    <div style="margin-top:10px"><button class="btn" onclick="tagesTeilen()">📤 Tagesübersicht teilen</button></div>
+  </div>
+</section>
+
+<section data-tab="bew" class="hidden">
+  <div class="card"><div id="bewListe"></div></div>
+</section>
+
+<section data-tab="quit" class="hidden">
+  <div class="card">
+    <h3 style="margin-top:0">Firmendaten (stehen auf der Quittung)</h3>
+    <label>Firma / Name</label><input id="fd_name">
+    <label>Anschrift</label><input id="fd_adr">
+    <label>Telefon</label><input id="fd_tel">
+    <label>E-Mail</label><input id="fd_mail">
+    <label>Steuernummer oder USt-IdNr. (optional)</label><input id="fd_steuer">
+    <div style="margin-top:8px"><button class="btn ghost" onclick="firmaSpeichern()">Firmendaten speichern</button></div>
+  </div>
+  <div class="card">
+    <h3 style="margin-top:0">Neue Quittung</h3>
+    <label>Kunde (optional)</label><input id="q_kunde">
+    <label style="display:flex;align-items:center;gap:8px;margin-top:10px"><input id="q_schon" type="checkbox" style="width:auto"> Material wurde schon über einen Auftrag abgebucht (dann wird hier nicht nochmal abgebucht)</label>
+    <label>Barcode scannen oder eintippen (jeder Scan = 1 Stück)</label>
+    <input id="q_scan" inputmode="numeric" placeholder="Barcode" onkeydown="if(event.key==='Enter'){const v=this.value;this.value='';quitAdd(v);}">
+    <div id="q_pos" style="margin-top:10px"></div>
+    <div id="q_summe" style="margin-top:10px"></div>
+    <div style="margin-top:12px"><button class="btn in" onclick="quitAusstellen()">✔ Quittung ausstellen (bucht Bestand ab)</button></div>
+  </div>
+  <div class="card">
+    <h3 style="margin-top:0">Ausgestellte Quittungen</h3>
+    <div id="q_liste"></div>
+  </div>
+</section>
+
+<section data-tab="test" class="hidden">
+  <div class="card">
+    <h3 style="margin-top:0">Testaufträge</h3>
+    <p class="muted">Nur Aufträge, die du als Test markiert hast. Sie buchen keinen Bestand ab und zählen nicht in Summen oder der Tagesübersicht.</p>
+    <div id="testListe"></div>
+  </div>
+</section>
+
+<section data-tab="daten" class="hidden">
+  <div class="card">
+    <div id="stat" class="big"></div>
+    <p class="muted">Diese Version speichert nur auf diesem Gerät. Mach regelmäßig eine JSON-Sicherung.</p>
+  </div>
+  <div class="card">
+    <button class="btn" onclick="exportCSV()">⬇ Artikel als CSV (Excel)</button>
+    <div style="margin-top:10px"><button class="btn" onclick="bestandTeilen()">📤 Bestandsliste teilen</button></div>
+    <div style="margin-top:10px"><button class="btn" onclick="exportBackup()">💾 Sicherung exportieren (JSON)</button></div>
+    <label style="margin-top:14px">Artikel aus CSV importieren</label>
+    <input id="csvFile" type="file" accept=".csv,text/csv" onchange="importCSV(this.files[0])">
+    <p class="muted">Spalten: Barcode, Artikelnummer, Bezeichnung, Preis, Bestand, Mindestbestand. Trennzeichen ; oder , werden erkannt. Barcode-Spalte in Excel als Text formatieren.</p>
+    <label style="margin-top:14px">Sicherung wiederherstellen (ersetzt alle Daten)</label>
+    <input id="importFile" type="file" accept="application/json" onchange="importBackup(this.files[0])">
+  </div>
+</section>
+
+</main>
+<div id="toast" class="toast"></div>
+
+<script>
+const $ = s => document.querySelector(s);
+const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const eur = n => Number(n || 0).toLocaleString('de-DE', {style:'currency', currency:'EUR'});
+function toast(m){ const t=$('#toast'); t.textContent=m; t.classList.add('show'); clearTimeout(toast.h); toast.h=setTimeout(()=>t.classList.remove('show'),2600); }
+
+/* ---------- Speicher auf dem Gerät (IndexedDB) ---------- */
+let idb = null;
+function openDB(){
+  return new Promise((res,rej)=>{
+    const r = indexedDB.open('lager-transit', 3);
+    r.onupgradeneeded = e => {
+      const d = e.target.result;
+      if(!d.objectStoreNames.contains('artikel')) d.createObjectStore('artikel', {keyPath:'barcode'});
+      if(!d.objectStoreNames.contains('bewegungen')) d.createObjectStore('bewegungen', {keyPath:'id', autoIncrement:true});
+      if(!d.objectStoreNames.contains('auftraege')) d.createObjectStore('auftraege', {keyPath:'id'});
+      if(!d.objectStoreNames.contains('quittungen')) d.createObjectStore('quittungen', {keyPath:'id'});
+    };
+    r.onsuccess = () => { idb = r.result; res(); };
+    r.onerror = () => rej(r.error);
+  });
+}
+const rq = r => new Promise((res,rej)=>{ r.onsuccess=()=>res(r.result); r.onerror=()=>rej(r.error); });
+const getArtikel = bc => rq(idb.transaction('artikel').objectStore('artikel').get(bc)).then(a => a || null);
+const allArtikel = () => rq(idb.transaction('artikel').objectStore('artikel').getAll());
+const allBew = () => rq(idb.transaction('bewegungen').objectStore('bewegungen').getAll()).then(a => a.sort((x,y)=>y.zeit-x.zeit));
+
+/* Buchung: Bestand und Journal in einer Transaktion */
+function buche(barcode, art, menge, ref){
+  return new Promise((res,rej)=>{
+    const t = idb.transaction(['artikel','bewegungen'],'readwrite');
+    const aS = t.objectStore('artikel'), bS = t.objectStore('bewegungen');
+    const g = aS.get(barcode);
+    g.onsuccess = () => {
+      const a = g.result;
+      if(!a){ rej(new Error('Artikel nicht gefunden')); t.abort(); return; }
+      const neu = art==='in' ? a.bestand + menge : a.bestand - menge;
+      if(neu < 0){ rej(new Error('Nicht genug Bestand (vorhanden: '+a.bestand+')')); t.abort(); return; }
+      a.bestand = neu;
+      aS.put(a);
+      bS.add({zeit:Date.now(), barcode, name:a.name, artikelnr:a.artikelnr, art, menge, bestandNachher:neu, preis:a.preis, ref: ref || null});
+    };
+    t.oncomplete = () => res(neuBestandOf(barcode));
+    t.onerror = () => rej(t.error);
+    t.onabort = () => rej(t.error || new Error('Buchung abgebrochen'));
+  });
+}
+async function neuBestandOf(bc){ const a = await getArtikel(bc); return a ? a.bestand : 0; }
+
+/* ---------- Tabs ---------- */
+function tab(n){
+  document.querySelectorAll('section[data-tab]').forEach(s=>s.classList.toggle('hidden', s.dataset.tab!==n));
+  document.querySelectorAll('nav button').forEach(b=>b.classList.toggle('active', b.dataset.tab===n));
+  if(n==='artikel') renderListe();
+  if(n==='bew') renderBew();
+  if(n==='daten') renderDaten();
+  if(n==='test') renderTests();
+  if(n==='quit'){ firmaLaden(); renderQuittungen(); quitRender(); setTimeout(()=>$('#q_scan').focus(),50); }
+  if(n==='auf') renderAuftraege();
+  if(n==='scan') setTimeout(()=>$('#bcInput').focus(),50);
+  if(n!=='scan') stopKamera();
+}
+
+/* ---------- Kamera (Android Chrome: BarcodeDetector) ---------- */
+let stream=null, detector=null, scanning=false;
+async function startKamera(){
+  if(!('BarcodeDetector' in window)){
+    toast('Scanner im Browser nicht verfügbar – bitte Code manuell eingeben (Chrome auf Android).');
+    return;
+  }
+  try{
+    detector = new BarcodeDetector({formats:['ean_13','ean_8','upc_a','upc_e','code_128','code_39','qr_code']});
+    stream = await navigator.mediaDevices.getUserMedia({video:{facingMode:{ideal:'environment'}}});
+    const v = $('#video');
+    v.srcObject = stream; v.classList.remove('hidden');
+    await v.play();
+    scanning = true;
+    scanLoop();
+  }catch(e){
+    toast(e.name==='NotAllowedError' ? 'Kamera-Zugriff gesperrt – siehe Hinweis auf dem Scan-Tab' : 'Kamera nicht verfügbar: '+e.message);
+    stopKamera(); kameraStatus();
+  }
+}
+async function scanLoop(){
+  if(!scanning) return;
+  try{
+    const codes = await detector.detect($('#video'));
+    if(codes.length){ const code = codes[0].rawValue; stopKamera(); handleCode(code); return; }
+  }catch(e){}
+  setTimeout(scanLoop, 150);
+}
+function stopKamera(){
+  scanning = false;
+  if(stream){ stream.getTracks().forEach(t=>t.stop()); stream=null; }
+  const v = $('#video'); if(v){ v.srcObject=null; v.classList.add('hidden'); }
+}
+async function kameraStatus(){
+  const el=$('#kamStatus'); if(!el) return;
+  try{
+    const p = await navigator.permissions.query({name:'camera'});
+    const m = {granted:'✅ Kamera-Zugriff erlaubt', prompt:'Kamera-Zugriff noch nicht erteilt', denied:'⛔ Kamera-Zugriff gesperrt'};
+    el.textContent = m[p.state] || 'Status unbekannt';
+    p.onchange = kameraStatus;
+  }catch(e){ el.textContent='Status nicht prüfbar – „Kamera starten“ antippen'; }
+}
+async function kameraErlauben(){
+  try{
+    const s = await navigator.mediaDevices.getUserMedia({video:true});
+    s.getTracks().forEach(t=>t.stop());
+    toast('Kamera freigegeben');
+  }catch(e){
+    toast(e.name==='NotAllowedError' ? 'Zugriff abgelehnt – Berechtigung in den Browser-Einstellungen ändern' : 'Kamera nicht verfügbar');
+  }
+  kameraStatus();
+}
+
+/* ---------- Scannen ---------- */
+async function handleCode(code){
+  code = String(code||'').trim();
+  if(!code) return;
+  $('#bcInput').value = '';
+  $('#bcInput').focus();
+  const a = await getArtikel(code);
+  const box = $('#ergebnis');
+  if(!a){
+    box.innerHTML = `<div class="card"><div class="warn">Artikel unbekannt</div>
+      <p class="muted">Barcode ${esc(code)} ist noch nicht angelegt.</p>
+      <button class="btn" data-code="${esc(code)}" onclick="neuAusScan(this.dataset.code)">Neuen Artikel anlegen</button></div>`;
+    return;
+  }
+  const warnung = a.bestand <= a.mindestbestand ? '<div class="warn">⚠ Mindestbestand erreicht</div>' : '';
+  box.innerHTML = `<div class="card">
+    <div class="big">${esc(a.name)}</div>
+    <div class="muted">Artikelnr. ${esc(a.artikelnr||'–')} · Barcode ${esc(code)}</div>
+    <div class="row" style="margin-top:10px">
+      <div><div class="muted">Bestand</div><div class="big">${a.bestand}</div></div>
+      <div><div class="muted">Preis</div><div class="big">${eur(a.preis)}</div></div>
+    </div>
+    ${warnung}
+    <label>Menge</label><input id="menge" type="number" min="1" step="1" value="1">
+    <div class="row" style="margin-top:12px">
+      <button class="btn in" data-code="${esc(code)}" onclick="bucheUI(this.dataset.code,'in')">＋ Rein</button>
+      <button class="btn out" data-code="${esc(code)}" onclick="bucheUI(this.dataset.code,'out')">− Raus</button>
+    </div>
+  </div>`;
+}
+
+async function bucheUI(code, art){
+  const menge = parseInt($('#menge').value, 10);
+  if(!(menge > 0)){ toast('Menge muss mindestens 1 sein'); return; }
+  try{
+    const neu = await buche(code, art, menge);
+    toast((art==='in'?'Eingang':'Ausgang')+' gebucht – Bestand: '+neu);
+    if($('#autoBak').checked) await exportBackup();
+    await handleCode(code);
+  }catch(e){ toast('Fehler: '+e.message); }
+}
+
+async function suchePerName(){
+  const q = ($('#scanSuche').value||'').trim().toLowerCase();
+  const box = $('#scanTreffer');
+  if(!q){ box.innerHTML=''; return; }
+  const arr = (await allArtikel()).filter(a => [a.name,a.artikelnr,a.barcode].join(' ').toLowerCase().includes(q)).slice(0,20);
+  box.innerHTML = arr.length
+    ? arr.map(a => `<div data-bc="${esc(a.barcode)}" onclick="handleCode(this.dataset.bc)" style="padding:10px 0;border-bottom:1px solid var(--border);cursor:pointer"><b>${esc(a.name)}</b><div class="muted">${esc(a.artikelnr||'')} · Bestand ${a.bestand}</div></div>`).join('')
+    : '<p class="muted">Kein Treffer.</p>';
+}
+
+function neuAusScan(code){
+  tab('artikel');
+  formReset();
+  $('#f_barcode').value = code;
+}
+
+/* ---------- Artikel ---------- */
+function formReset(){
+  $('#formTitel').textContent = 'Neuer Artikel';
+  ['f_barcode','f_artnr','f_name','f_preis','f_bestand','f_min'].forEach(id=>$('#'+id).value='');
+  $('#f_barcode').readOnly = false;
+  $('#f_neu').value = '1';
+}
+async function editArtikel(bc){
+  const a = await getArtikel(bc);
+  if(!a) return;
+  tab('artikel');
+  $('#formTitel').textContent = 'Artikel bearbeiten';
+  $('#f_barcode').value = a.barcode; $('#f_barcode').readOnly = true;
+  $('#f_artnr').value = a.artikelnr||''; $('#f_name').value = a.name;
+  $('#f_preis').value = a.preis; $('#f_bestand').value = a.bestand; $('#f_min').value = a.mindestbestand;
+  $('#f_neu').value = '0';
+  window.scrollTo({top:0, behavior:'smooth'});
+}
+async function saveArtikel(){
+  const bc = $('#f_barcode').value.trim();
+  const name = $('#f_name').value.trim();
+  if(!bc || !name){ toast('Barcode und Bezeichnung sind Pflicht'); return; }
+  const neu = $('#f_neu').value === '1';
+  const alt = await getArtikel(bc);
+  if(neu && alt){ toast('Barcode existiert bereits – Artikel aus der Liste bearbeiten'); return; }
+  const a = {
+    barcode: bc,
+    artikelnr: $('#f_artnr').value.trim(),
+    name,
+    preis: parseFloat(($('#f_preis').value||'0').replace(',','.')),
+    bestand: parseInt($('#f_bestand').value||'0', 10),
+    mindestbestand: parseInt($('#f_min').value||'0', 10)
+  };
+  const t = idb.transaction(['artikel','bewegungen'],'readwrite');
+  t.objectStore('artikel').put(a);
+  if(alt && alt.bestand !== a.bestand){
+    t.objectStore('bewegungen').add({zeit:Date.now(), barcode:bc, name, artikelnr:a.artikelnr, art:'korrektur', menge:a.bestand-alt.bestand, bestandNachher:a.bestand, preis:a.preis});
+  }
+  t.oncomplete = () => { toast('Gespeichert'); formReset(); renderListe(); };
+  t.onerror = () => toast('Fehler beim Speichern');
+}
+async function renderListe(){
+  const q = ($('#suche')?.value||'').toLowerCase();
+  const arr = (await allArtikel())
+    .filter(a => !q || [a.name,a.artikelnr,a.barcode].join(' ').toLowerCase().includes(q))
+    .sort((x,y)=>x.name.localeCompare(y.name,'de'));
+  $('#liste').innerHTML = arr.length
+    ? '<table><tr><th>Artikel</th><th>Bestand</th><th>Einzelpreis</th><th>Gesamtpreis</th></tr>' + arr.map(a=>`
+        <tr data-bc="${esc(a.barcode)}" onclick="editArtikel(this.dataset.bc)" style="cursor:pointer">
+          <td>${esc(a.name)}<div class="muted">${esc(a.artikelnr||'')} · ${esc(a.barcode)}</div></td>
+          <td class="${a.bestand<=a.mindestbestand?'warn':''}">${a.bestand}</td>
+          <td>${eur(a.preis)}</td>
+          <td>${eur((a.preis||0)*(a.bestand||0))}</td></tr>`).join('') + '</table>'
+    : '<p class="muted">Keine Artikel gefunden.</p>';
+}
+
+/* ---------- Bewegungen ---------- */
+async function renderBew(){
+  const lbl = {in:'Rein', out:'Raus', korrektur:'Korrektur'};
+  const arr = (await allBew()).slice(0,300);
+  $('#bewListe').innerHTML = arr.length
+    ? '<table><tr><th>Zeit</th><th>Art</th><th>Artikel</th><th>Menge</th><th>Bestand</th></tr>' + arr.map(b=>`
+        <tr><td>${new Date(b.zeit).toLocaleString('de-DE',{dateStyle:'short',timeStyle:'short'})}</td>
+        <td>${lbl[b.art]||b.art}</td><td>${esc(b.name)}</td>
+        <td>${b.art==='out'?'−':(b.menge>0?'+':'')}${b.menge}</td>
+        <td>${b.bestandNachher}</td></tr>`).join('') + '</table>'
+    : '<p class="muted">Noch keine Bewegungen.</p>';
+}
+
+/* ---------- Daten ---------- */
+async function renderDaten(){
+  const arr = await allArtikel();
+  const wert = arr.reduce((s,a)=>s + (a.preis||0)*(a.bestand||0), 0);
+  $('#stat').textContent = arr.length + ' Artikel · Lagerwert ' + eur(wert);
+}
+function download(name, text, type){
+  const b = new Blob([text], {type});
+  const u = URL.createObjectURL(b);
+  const a = document.createElement('a');
+  a.href = u; a.download = name; document.body.appendChild(a); a.click(); a.remove();
+  setTimeout(()=>URL.revokeObjectURL(u), 1000);
+}
+function toCSV(arr){
+  const q = v => '"' + String(v ?? '').replace(/"/g,'""') + '"';
+  return ['Barcode;Artikelnummer;Bezeichnung;Preis;Bestand;Mindestbestand']
+    .concat(arr.map(a => [a.barcode, a.artikelnr, a.name, String(a.preis ?? 0).replace('.',','), a.bestand, a.mindestbestand].map(q).join(';')))
+    .join('\r\n');
+}
+async function exportCSV(){
+  download('lager-artikel.csv', '\uFEFF' + toCSV(await allArtikel()), 'text/csv;charset=utf-8');
+}
+async function bestandTeilen(){
+  const arr = (await allArtikel()).sort((x,y)=>x.name.localeCompare(y.name,'de'));
+  const csv = toCSV(arr);
+  const text = 'Bestandsliste ' + new Date().toLocaleDateString('de-DE') + '\n\n' +
+    arr.map(a => `${a.name} | Nr. ${a.artikelnr||'–'} | Bestand ${a.bestand} | ${eur(a.preis)}`).join('\n');
+  const file = new File(['\uFEFF' + csv], 'bestandsliste.csv', {type:'text/csv'});
+  if(navigator.share){
+    try{
+      if(navigator.canShare && navigator.canShare({files:[file]})){
+        await navigator.share({title:'Bestandsliste', text, files:[file]});
+      } else {
+        await navigator.share({title:'Bestandsliste', text});
+      }
+      return;
+    }catch(e){ if(e.name === 'AbortError') return; }
+  }
+  download('bestandsliste.csv', '\uFEFF' + csv, 'text/csv;charset=utf-8');
+}
+async function exportBackup(){
+  const data = {version:1, artikel: await allArtikel(), bewegungen: await allBew()};
+  download('lager-backup-' + new Date().toISOString().slice(0,10) + '.json', JSON.stringify(data), 'application/json');
+}
+async function importBackup(file){
+  if(!file) return;
+  if(!confirm('Alle aktuellen Daten werden durch die Sicherung ersetzt. Fortfahren?')) return;
+  try{
+    const d = JSON.parse(await file.text());
+    const t = idb.transaction(['artikel','bewegungen'],'readwrite');
+    t.objectStore('artikel').clear();
+    t.objectStore('bewegungen').clear();
+    (d.artikel||[]).forEach(a => t.objectStore('artikel').put(a));
+    (d.bewegungen||[]).forEach(b => { const {id, ...rest} = b; t.objectStore('bewegungen').add(rest); });
+    t.oncomplete = () => { toast('Import fertig'); renderDaten(); };
+    t.onerror = () => toast('Import fehlgeschlagen');
+  }catch(e){ toast('Datei ungültig'); }
+}
+function parseCSV(text, delim){
+  const rows=[]; let row=[], cur='', q=false;
+  for(let i=0;i<text.length;i++){
+    const c=text[i];
+    if(q){ if(c==='"'){ if(text[i+1]==='"'){cur+='"';i++;} else q=false; } else cur+=c; }
+    else if(c==='"') q=true;
+    else if(c===delim){ row.push(cur); cur=''; }
+    else if(c==='\n'||c==='\r'){ if(c==='\r'&&text[i+1]==='\n') i++; row.push(cur); rows.push(row); row=[]; cur=''; }
+    else cur+=c;
+  }
+  if(cur||row.length){ row.push(cur); rows.push(row); }
+  return rows.filter(r=>r.some(x=>x.trim()!==''));
+}
+async function importCSV(file){
+  if(!file) return;
+  try{
+    const text=(await file.text()).replace(/^\uFEFF/,'');
+    const first=text.split(/\r?\n/)[0];
+    const delim=(first.split(';').length>=first.split(',').length)?';':',';
+    const rows=parseCSV(text, delim);
+    if(rows.length<2){ toast('Keine Daten in der Datei'); return; }
+    const head=rows[0].map(h=>h.trim().toLowerCase());
+    const idx=(...keys)=>head.findIndex(h=>keys.some(k=>h===k||h.includes(k)));
+    const col={bc:idx('barcode','ean','code'), nr:idx('artikelnr','artikelnummer','artnr','nr'), name:idx('bezeichnung','name'), preis:idx('preis','price'), bestand:idx('bestand','menge','stock'), min:idx('mindest')};
+    if(col.bc<0||col.name<0){ toast('Spalten Barcode und Bezeichnung fehlen'); return; }
+    if(!confirm('Artikel aus Datei importieren? Bekannte Barcodes werden aktualisiert (inkl. Bestand), neue angelegt.')) return;
+    const num=(v,f)=>{ const x=parseFloat(String(v||'').replace(',','.')); return isNaN(x)?f:x; };
+    const t=idb.transaction('artikel','readwrite'); const s=t.objectStore('artikel');
+    let n=0, skip=0;
+    rows.slice(1).forEach(r=>{
+      const bc=(r[col.bc]||'').trim(), name=(r[col.name]||'').trim();
+      if(!bc||!name){ skip++; return; }
+      s.put({barcode:bc, artikelnr:col.nr>=0?(r[col.nr]||'').trim():'', name, preis:col.preis>=0?num(r[col.preis],0):0, bestand:col.bestand>=0?Math.round(num(r[col.bestand],0)):0, mindestbestand:col.min>=0?Math.round(num(r[col.min],0)):0});
+      n++;
+    });
+    t.oncomplete=()=>{ toast(n+' Artikel importiert'+(skip?', '+skip+' übersprungen':'')); renderDaten(); };
+    t.onerror=()=>toast('Import fehlgeschlagen');
+  }catch(e){ toast('Datei konnte nicht gelesen werden'); }
+}
+
+/* ---------- Aufträge ---------- */
+let aktAuftrag = null;
+const allAuftraege = () => rq(idb.transaction('auftraege').objectStore('auftraege').getAll()).then(a => a.sort((x,y)=>(y.angelegt||0)-(x.angelegt||0)));
+const getAuftrag = id => rq(idb.transaction('auftraege').objectStore('auftraege').get(id)).then(a => a || null);
+const putAuftrag = a => rq(idb.transaction('auftraege','readwrite').objectStore('auftraege').put(a));
+const delAuftragRec = id => rq(idb.transaction('auftraege','readwrite').objectStore('auftraege').delete(id));
+async function auftragLoeschen(){
+  try{
+    const a = await getAuftrag(aktAuftrag);
+    if(!a) return;
+    const hinweis = a.status === 'erledigt'
+      ? ' Der Bestand bleibt unverändert, die Buchungen im Reiter Bewegungen bleiben erhalten.'
+      : ' Es wurde noch nichts abgebucht.';
+    if(!confirm('Auftrag „'+a.name+'“ endgültig löschen?'+hinweis)) return;
+    await delAuftragRec(aktAuftrag);
+    aktAuftrag = null;
+    $('#auftragDetail').innerHTML = '';
+    toast('Auftrag gelöscht');
+    renderAuftraege();
+  }catch(e){ toast('Fehler: '+e.message); }
+}
+async function renderAuftraege(){
+  const arr = await allAuftraege();
+  $('#auftragListe').innerHTML = arr.length
+    ? '<table><tr><th>Auftrag</th><th>Status</th></tr>' + arr.map(a=>`<tr data-id="${esc(a.id)}" onclick="oeffneAuftrag(this.dataset.id)" style="cursor:pointer"><td>${esc(a.name)}<div class="muted">${esc(a.datum||'')}</div></td><td>${a.status==='erledigt'?'erledigt':'<span class="warn">offen</span>'}</td></tr>`).join('') + '</table>'
+    : '<p class="muted">Noch keine Aufträge.</p>';
+  await renderTages();
+}
+
+/* ---------- Tagesübersicht ---------- */
+function tagVon(ms){
+  const d = new Date(ms); const p = n => String(n).padStart(2,'0');
+  return d.getFullYear()+'-'+p(d.getMonth()+1)+'-'+p(d.getDate());
+}
+async function renderTages(){
+  const inp = $('#tagDatum');
+  if(!inp) return;
+  if(!inp.value) inp.value = tagVon(Date.now());
+  const tag = inp.value;
+  const liste = (await allAuftraege())
+    .filter(a => a.status==='erledigt' && !a.test && a.erledigtUm && tagVon(a.erledigtUm)===tag)
+    .sort((x,y)=>x.erledigtUm-y.erledigtUm);
+  if(!liste.length){
+    $('#tagesListe').innerHTML = '<p class="muted">Keine abgeschlossenen Aufträge an diesem Tag.</p>';
+    window.tagesText = '';
+    return;
+  }
+  let tagSumme = 0;
+  const teile = [];
+  const zeilen = [];
+  for(const a of liste){
+    const preise = await preiseFuer(a);
+    let summe = 0;
+    for(const p of (a.positionen||[])) summe += (preise[p.barcode]||0) * p.menge;
+    tagSumme += summe;
+    const uhr = new Date(a.erledigtUm).toLocaleTimeString('de-DE',{hour:'2-digit',minute:'2-digit'});
+    zeilen.push(`<tr><td>${uhr}</td><td>${esc(a.name)}</td><td>${(a.positionen||[]).length} Pos.</td><td>${eur(summe)}</td></tr>`);
+    teile.push(berichtText(a, preise));
+  }
+  $('#tagesListe').innerHTML = '<table><tr><th>Uhr</th><th>Auftrag</th><th>Material</th><th>Kosten</th></tr>'
+    + zeilen.join('') + `<tr><td colspan="3"><b>Tagessumme</b></td><td><b>${eur(tagSumme)}</b></td></tr></table>`;
+  window.tagesText = 'Tagesübersicht ' + tag + '\n\n' + teile.join('\n\n') + '\n\nTagessumme: ' + eur(tagSumme);
+}
+async function tagesTeilen(){
+  const text = window.tagesText;
+  if(!text){ toast('Keine abgeschlossenen Aufträge an diesem Tag'); return; }
+  const tag = $('#tagDatum').value;
+  if(navigator.share){
+    try{ await navigator.share({title:'Tagesübersicht', text}); return; }
+    catch(e){ if(e.name === 'AbortError') return; }
+  }
+  download('tagesuebersicht_'+tag+'.txt', text, 'text/plain;charset=utf-8');
+}
+async function testSetzen(v){
+  try{
+    const a = await getAuftrag(aktAuftrag);
+    if(!a) return;
+    await putAuftrag({...a, test: !!v});
+    toast(v ? 'Als Testauftrag markiert' : 'Testmarkierung entfernt');
+    renderDetail(); renderAuftraege(); renderTests();
+  }catch(e){ toast('Fehler: '+e.message); }
+}
+async function renderTests(){
+  const liste = (await allAuftraege()).filter(a => a.test);
+  $('#testListe').innerHTML = liste.length
+    ? '<table><tr><th>Testauftrag</th><th>Status</th></tr>' + liste.map(a=>`<tr data-id="${esc(a.id)}" onclick="oeffneTest(this.dataset.id)" style="cursor:pointer"><td>${esc(a.name)}<div class="muted">${esc(a.datum||'')}</div></td><td>${a.status==='erledigt'?'erledigt':'<span class="warn">offen</span>'}</td></tr>`).join('') + '</table>'
+    : '<p class="muted">Noch keine Testaufträge markiert.</p>';
+}
+async function oeffneTest(id){
+  tab('auf');
+  await oeffneAuftrag(id);
+}
+async function auftragAnlegen(){
+  try{
+    const name = $('#a_name').value.trim();
+    if(!name){ toast('Bezeichnung fehlt'); return; }
+    const id = 'A' + Date.now() + Math.floor(Math.random()*1000);
+    await putAuftrag({id, name, datum:$('#a_datum').value||'', status:'offen', positionen:[], angelegt:Date.now(), test: $('#a_test').checked});
+    $('#a_name').value=''; $('#a_datum').value=''; $('#a_test').checked=false;
+    toast('Auftrag angelegt');
+    await oeffneAuftrag(id);
+    renderAuftraege();
+  }catch(e){ toast('Fehler: '+e.message); }
+}
+async function oeffneAuftrag(id){
+  aktAuftrag = id;
+  await renderDetail();
+  $('#auftragDetail').scrollIntoView({behavior:'smooth'});
+}
+async function renderDetail(){
+  if(!aktAuftrag) return;
+  const a = await getAuftrag(aktAuftrag);
+  const box = $('#auftragDetail');
+  if(!a){ box.innerHTML=''; return; }
+  const offen = a.status !== 'erledigt';
+  const pos = a.positionen || [];
+  const zeilen = pos.map((p,i)=>`<tr><td>${esc(p.name)}<div class="muted">${esc(p.barcode)}</div></td><td>${offen?`<input type="number" min="1" value="${p.menge}" style="width:90px" data-i="${i}" onchange="mengeAendern(this)">`:p.menge+' Stk.'}</td><td>${offen?`<button class="btn ghost" data-i="${i}" onclick="posEntfernen(this.dataset.i)">✕</button>`:''}</td></tr>`).join('');
+  box.innerHTML = `<div class="card">
+    <div class="big">${esc(a.name)}</div>
+    <div class="muted">${esc(a.datum||'')} · ${offen?'<span class="warn">offen</span>':'erledigt am '+esc(a.erledigtAm||'')}</div>
+    <div class="row" style="margin-top:10px">
+      <div><label>Start (Datum und Uhrzeit)</label><input id="z_start" type="datetime-local" value="${toLocalInput(a.begonnen)}"></div>
+      <div><label>Ende (nach dem Ausführen)</label><input id="z_ende" type="datetime-local" value="${toLocalInput(a.erledigtUm)}" ${offen?'disabled':''}></div>
+    </div>
+    <label>Name</label><input id="z_name" value="${esc(a.name)}">
+    <label>Adresse</label><input id="z_adresse" value="${esc(a.adresse||'')}" placeholder="Straße, Hausnummer, Ort">
+    <label>Etage</label><input id="z_etage" value="${esc(a.etage||'')}" placeholder="z. B. 3. OG links">
+    <div style="margin-top:8px"><button class="btn ghost" onclick="zeitenSpeichern()">Speichern (Name, Adresse, Etage, Zeiten)</button></div>
+    <label style="display:flex;align-items:center;gap:8px;margin-top:10px"><input type="checkbox" ${a.test?'checked':''} onchange="testSetzen(this.checked)" style="width:auto"> Testauftrag (bucht keinen Bestand ab, zählt nicht in Summen)</label>
+    <h4>Benötigtes Material</h4>
+    ${pos.length ? '<table>'+zeilen+'</table>' : '<p class="muted">Noch kein Material erfasst.</p>'}
+    ${offen && !a.begonnen ? '<div style="margin-top:12px"><button class="btn" onclick="auftragStarten()">▶ Auftrag starten</button></div>' : ''}
+    ${offen ? `<label>Material scannen (Scanner oder Barcode eintippen)</label>
+      <input id="a_scan" inputmode="numeric" placeholder="Barcode" onkeydown="if(event.key==='Enter'){const v=this.value;this.value='';posHinzu(v);}">
+      <div style="margin-top:12px"><button class="btn in" onclick="auftragAusfuehren()">✔ Als erledigt markieren (Bestand abbuchen)</button></div>` : ''}
+    ${offen ? '' : '<div style="margin-top:12px"><button class="btn ghost" onclick="auftragOeffnen()">↺ Wieder öffnen (Material zurückbuchen)</button></div>' + berichtHTML(a, await preiseFuer(a))}
+    <div style="margin-top:16px"><button class="btn out" onclick="auftragLoeschen()">🗑 Auftrag löschen</button></div>
+  </div>`;
+  if(offen) setTimeout(()=>$('#a_scan').focus(), 50);
+}
+async function schreibePos(pos){
+  const a = await getAuftrag(aktAuftrag);
+  await putAuftrag({...a, positionen: pos, begonnen: a.begonnen || Date.now()});
+  renderDetail();
+}
+async function posHinzu(code){
+  code = String(code||'').trim();
+  if(!code) return;
+  const art = await getArtikel(code);
+  if(!art){ toast('Artikel unbekannt: '+code); return; }
+  const a = await getAuftrag(aktAuftrag);
+  const pos = [...(a.positionen||[])];
+  const i = pos.findIndex(p => p.barcode === code);
+  if(i >= 0) pos[i] = {...pos[i], menge: pos[i].menge + 1};
+  else pos.push({barcode:code, name:art.name, menge:1});
+  toast(art.name+' hinzugefügt');
+  await schreibePos(pos);
+}
+async function posEntfernen(i){
+  const a = await getAuftrag(aktAuftrag);
+  await schreibePos((a.positionen||[]).filter((_,k)=>k!==Number(i)));
+}
+async function mengeAendern(el){
+  const val = parseInt(el.value,10);
+  if(!(val>0)){ toast('Menge muss mindestens 1 sein'); renderDetail(); return; }
+  const a = await getAuftrag(aktAuftrag);
+  const pos = [...(a.positionen||[])];
+  const i = Number(el.dataset.i);
+  pos[i] = {...pos[i], menge: val};
+  await schreibePos(pos);
+}
+async function auftragOeffnen(){
+  try{
+    const a = await getAuftrag(aktAuftrag);
+    if(a.status !== 'erledigt'){ toast('Auftrag ist schon offen'); return; }
+    if(!confirm('Auftrag wieder öffnen? Das Material wird wieder in den Bestand zurückgebucht.')) return;
+    const pos = a.positionen || [];
+    if(!a.test){
+      for(const p of pos){ if(!(await getArtikel(p.barcode))) throw new Error('Artikel fehlt im Lager: '+p.name); }
+      for(const p of pos) await buche(p.barcode, 'in', p.menge, aktAuftrag);
+    }
+    await putAuftrag({...a, status:'offen', erledigtAm:null, erledigtUm:null});
+    toast('Wieder offen, Material ist zurückgebucht');
+    renderDetail(); renderAuftraege();
+  }catch(e){ toast('Fehler: '+e.message); }
+}
+async function auftragAusfuehren(){
+  try{
+    const a = await getAuftrag(aktAuftrag);
+    if(a.status === 'erledigt'){ toast('Auftrag ist schon erledigt'); return; }
+    const pos = a.positionen || [];
+    if(!pos.length){ toast('Kein Material im Auftrag'); return; }
+    const fehlend = [];
+    for(const p of pos){
+      const art = await getArtikel(p.barcode);
+      const vorhanden = art ? art.bestand : 0;
+      if(vorhanden < p.menge) fehlend.push(`${p.name}: benötigt ${p.menge}, vorhanden ${vorhanden}`);
+    }
+    if(!a.test && fehlend.length){ toast('Nicht genug Bestand – '+fehlend.join(' | ')); return; }
+    if(a.test){
+      if(!confirm('Testauftrag abschließen? Es wird nichts abgebucht.')) return;
+    } else {
+      if(!confirm('Auftrag ausführen? '+pos.length+' Artikel werden vom Bestand abgebucht.')) return;
+      for(const p of pos) await buche(p.barcode, 'out', p.menge, aktAuftrag);
+    }
+    await putAuftrag({...a, status:'erledigt', erledigtAm:new Date().toLocaleDateString('de-DE'), erledigtUm:Date.now(), begonnen: a.begonnen || a.angelegt || Date.now()});
+    toast(a.test ? 'Testauftrag erledigt, kein Bestand abgebucht' : 'Auftrag erledigt, Bestand abgebucht');
+    if(!a.test) await auftragDatei(await getAuftrag(aktAuftrag));
+    renderDetail(); renderAuftraege();
+  }catch(e){ toast('Fehler: '+e.message+' – bitte Bestand und Bewegungen prüfen'); }
+}
+
+/* ---------- Abschlussbericht ---------- */
+async function preiseFuer(a){
+  const preise = {};
+  for(const p of (a.positionen||[])){
+    const art = await getArtikel(p.barcode);
+    preise[p.barcode] = art ? (art.preis||0) : 0;
+  }
+  return preise;
+}
+function berichtText(a, preise){
+  let summe = 0;
+  const zeilen = (a.positionen||[]).map(p => {
+    const preis = (preise && preise[p.barcode]) || 0;
+    const gesamt = preis * p.menge;
+    summe += gesamt;
+    return p.name+' ('+p.barcode+'): '+p.menge+' Stk. à '+eur(preis)+' = '+eur(gesamt);
+  });
+  return ['Materialeinsatz: '+a.name].concat(zeilen.length ? zeilen : ['(kein Material)'])
+    .concat(['Gesamtkosten des Einsatzes: '+eur(summe)]).join('\n');
+}
+function berichtHTML(a, preise){
+  return `<div class="card druck" style="margin-top:12px;background:#f0fdf4"><div class="big">Materialeinsatz</div><pre style="white-space:pre-wrap;font-family:inherit;margin:8px 0">${esc(berichtText(a, preise))}</pre><button class="btn" onclick="berichtTeilen()">📤 Materialeinsatz teilen</button> <button class="btn ghost" onclick="window.print()">🖨 Drucken</button></div>`;
+}
+async function berichtTeilen(){
+  try{
+    const a = await getAuftrag(aktAuftrag);
+    const text = berichtText(a, await preiseFuer(a));
+    if(navigator.share){
+      try{ await navigator.share({title:'Materialeinsatz', text}); return; }
+      catch(e){ if(e.name === 'AbortError') return; }
+    }
+    download('materialeinsatz.txt', text, 'text/plain;charset=utf-8');
+  }catch(e){ toast('Fehler: '+e.message); }
+}
+
+/* ---------- Jeden abgeschlossenen Auftrag als eigene Datei speichern ---------- */
+async function auftragDatei(a){
+  const t = new Date(a.erledigtUm || Date.now());
+  const p = n => String(n).padStart(2,'0');
+  const stempel = t.getFullYear()+'-'+p(t.getMonth()+1)+'-'+p(t.getDate())+'_'+p(t.getHours())+'-'+p(t.getMinutes());
+  const name = 'Materialeinsatz_' + String(a.name||'Auftrag').replace(/[^\p{L}\p{N}\-]+/gu,'_') + '_' + stempel + '.txt';
+  const text = berichtText(a, await preiseFuer(a));
+  download(name, text, 'text/plain;charset=utf-8');
+}
+
+/* ---------- Auftrag starten, Materialkosten als PDF ---------- */
+async function auftragStarten(){
+  try{
+    const a = await getAuftrag(aktAuftrag);
+    if(a.begonnen){ toast('Auftrag läuft schon'); return; }
+    await putAuftrag({...a, name: $('#z_name').value.trim() || a.name, adresse: $('#z_adresse').value.trim(), etage: $('#z_etage').value.trim(), begonnen: Date.now()});
+    toast('Auftrag gestartet');
+    renderDetail();
+  }catch(e){ toast('Fehler: '+e.message); }
+}
+async function renderKostenAuswahl(){
+  const arr = await allAuftraege();
+  const sel = $('#kostAuftrag');
+  const alt = sel.value;
+  sel.innerHTML = arr.map(a => `<option value="${esc(a.id)}">${esc(a.name)} (${a.status==='erledigt'?'erledigt':'offen'})</option>`).join('');
+  if(alt && arr.some(a => a.id === alt)) sel.value = alt;
+  renderKosten();
+}
+async function renderKosten(){
+  const id = $('#kostAuftrag').value;
+  const box = $('#kostTabelle');
+  if(!id){ box.innerHTML = '<p class="muted">Noch keine Aufträge.</p>'; window.kostRows = null; return; }
+  const a = await getAuftrag(id);
+  const rows = [];
+  let summe = 0;
+  for(const p of (a.positionen||[])){
+    const art = await getArtikel(p.barcode);
+    const preis = art ? (art.preis||0) : 0;
+    summe += preis * p.menge;
+    rows.push({name:p.name, menge:p.menge, preis, gesamt:preis * p.menge});
+  }
+  window.kostRows = {name:a.name, rows, summe};
+  box.innerHTML = '<table><tr><th>Material</th><th>Menge</th><th>Preis</th><th>Gesamt</th></tr>'
+    + rows.map(r => `<tr><td>${esc(r.name)}</td><td>${r.menge}</td><td>${eur(r.preis)}</td><td>${eur(r.gesamt)}</td></tr>`).join('')
+    + `<tr><td colspan="3"><b>Summe</b></td><td><b>${eur(summe)}</b></td></tr></table>`
+    + '<div class="row" style="margin-top:12px"><button class="btn" onclick="kostTeilen()">📤 Teilen (PDF)</button> <button class="btn ghost" onclick="window.print()">🖨 Drucken</button></div>';
+}
+/* ---------- Quittungen (Verkauf, bucht den Bestand ab) ---------- */
+let quitPos = [];
+const allQuittungen = () => rq(idb.transaction('quittungen').objectStore('quittungen').getAll());
+const putQuittung = q => rq(idb.transaction('quittungen','readwrite').objectStore('quittungen').put(q));
+const FIRMA_FELDER = ['name','adr','tel','mail','steuer'];
+function firmaLaden(){
+  const f = JSON.parse(localStorage.getItem('firma') || '{}');
+  FIRMA_FELDER.forEach(k => { $('#fd_'+k).value = f[k] || ''; });
+}
+function firmaSpeichern(){
+  const f = {};
+  FIRMA_FELDER.forEach(k => { f[k] = $('#fd_'+k).value.trim(); });
+  localStorage.setItem('firma', JSON.stringify(f));
+  toast('Firmendaten gespeichert');
+}
+async function quitAdd(code){
+  code = String(code || '').trim();
+  if(!code) return;
+  const art = await getArtikel(code);
+  if(!art){ toast('Artikel unbekannt: '+code); return; }
+  const i = quitPos.findIndex(p => p.barcode === code);
+  if(i >= 0) quitPos[i].menge++;
+  else quitPos.push({barcode:code, name:art.name, menge:1, preis:art.preis||0});
+  quitRender();
+}
+function quitRender(){
+  $('#q_pos').innerHTML = quitPos.length
+    ? '<table><tr><th>Artikel</th><th>Menge</th><th>Gesamt</th><th></th></tr>' + quitPos.map((p,i)=>`<tr><td>${esc(p.name)}<div class="muted">${eur(p.preis)} je Stück</div></td><td><input type="number" min="1" value="${p.menge}" style="width:80px" onchange="quitMenge(${i},this.value)"></td><td>${eur(p.preis*p.menge)}</td><td><button class="btn ghost" onclick="quitEntf(${i})">✕</button></td></tr>`).join('') + '</table>'
+    : '<p class="muted">Noch kein Artikel.</p>';
+  const brutto = quitPos.reduce((s,p) => s + p.preis*p.menge, 0);
+  $('#q_summe').innerHTML = `<div class="big">Gesamt ${eur(brutto)}</div>`;
+}
+function quitMenge(i, v){
+  const n = parseInt(v, 10);
+  if(!(n > 0)){ toast('Menge muss mindestens 1 sein'); quitRender(); return; }
+  quitPos[i].menge = n;
+  quitRender();
+}
+function quitEntf(i){ quitPos.splice(i, 1); quitRender(); }
+async function quitNummer(){
+  const jahr = new Date().getFullYear();
+  let max = 0;
+  for(const q of await allQuittungen()){
+    if(q.nummer.startsWith(jahr+'-')){
+      const n = parseInt(q.nummer.split('-')[1], 10);
+      if(n > max) max = n;
+    }
+  }
+  return jahr + '-' + String(max + 1).padStart(4, '0');
+}
+async function quitAusstellen(){
+  try{
+    if(!quitPos.length){ toast('Keine Artikel in der Quittung'); return; }
+    const schon = $('#q_schon').checked;
+    if(!schon){
+      for(const p of quitPos){
+        const a = await getArtikel(p.barcode);
+        if(!a || a.bestand < p.menge){ toast('Nicht genug Bestand bei '+p.name); return; }
+      }
+    }
+    const stueck = quitPos.reduce((s,p) => s + p.menge, 0);
+    const frage = schon
+      ? 'Quittung ausstellen? Es wird nichts abgebucht, weil das Material schon über einen Auftrag abgebucht wurde.'
+      : 'Quittung ausstellen? Der Bestand wird um '+stueck+' Stück verringert.';
+    if(!confirm(frage)) return;
+    const nummer = await quitNummer();
+    const brutto = quitPos.reduce((s,p) => s + p.preis*p.menge, 0);
+    const q = {id:'Q'+Date.now(), nummer, zeit:Date.now(), kunde:$('#q_kunde').value.trim(), positionen:quitPos.map(p => ({...p})), brutto, abgebucht:!schon};
+    if(!schon) for(const p of q.positionen) await buche(p.barcode, 'out', p.menge, nummer);
+    await putQuittung(q);
+    quitPos = [];
+    $('#q_kunde').value = '';
+    $('#q_schon').checked = false;
+    quitRender();
+    await quittungTeilen(q);
+    renderQuittungen();
+    toast('Quittung '+nummer+' ausgestellt');
+  }catch(e){ toast('Fehler: '+e.message); }
+}
+async function quittungPDF(q){
+  const f = JSON.parse(localStorage.getItem('firma') || '{}');
+  const d = new Date(q.zeit);
+  const lines = [
+    f.name || 'Firma',
+    f.adr || '',
+    f.tel ? 'Tel. ' + f.tel : '',
+    f.mail || '',
+    f.steuer ? 'Steuer-Nr. / USt-IdNr.: ' + f.steuer : '',
+    ' ',
+    'QUITTUNG Nr. ' + q.nummer,
+    'Datum: ' + d.toLocaleDateString('de-DE') + ' ' + d.toLocaleTimeString('de-DE', {hour:'2-digit', minute:'2-digit'}),
+    q.kunde ? 'Kunde: ' + q.kunde : '',
+    ' '
+  ].filter(Boolean);
+  q.positionen.forEach(p => lines.push(p.menge + ' x ' + p.name + ' | ' + eur(p.preis) + ' | ' + eur(p.preis*p.menge)));
+  lines.push(' ', 'Summe: ' + eur(q.brutto));
+  return new File([makePDF(lines)], 'Quittung_' + q.nummer + '.pdf', {type:'application/pdf'});
+}
+async function quittungTeilen(q){
+  const file = await quittungPDF(q);
+  if(navigator.share && navigator.canShare && navigator.canShare({files:[file]})){
+    try{ await navigator.share({title:'Quittung '+q.nummer, files:[file]}); return; }
+    catch(e){ if(e.name === 'AbortError') return; }
+  }
+  const u = URL.createObjectURL(file);
+  const a = document.createElement('a');
+  a.href = u; a.download = file.name; document.body.appendChild(a); a.click(); a.remove();
+  setTimeout(() => URL.revokeObjectURL(u), 1000);
+}
+async function quitErneut(id){
+  const q = (await allQuittungen()).find(x => x.id === id);
+  if(q) await quittungTeilen(q);
+}
+async function renderQuittungen(){
+  const liste = (await allQuittungen()).sort((x,y) => y.zeit - x.zeit);
+  $('#q_liste').innerHTML = liste.length
+    ? '<table><tr><th>Nr.</th><th>Datum</th><th>Kunde</th><th>Brutto</th></tr>' + liste.map(q => `<tr data-id="${esc(q.id)}" onclick="quitErneut(this.dataset.id)" style="cursor:pointer"><td>${esc(q.nummer)}</td><td>${new Date(q.zeit).toLocaleDateString('de-DE')}</td><td>${esc(q.kunde||'–')}</td><td>${eur(q.brutto)}</td></tr>`).join('') + '</table><p class="muted">Tipp auf eine Zeile: PDF erneut teilen.</p>'
+    : '<p class="muted">Noch keine Quittungen.</p>';
+}
+
+function pdfEsc(s){
+  const m = {'ä':228,'ö':246,'ü':252,'Ä':196,'Ö':214,'Ü':220,'ß':223,'€':128,'–':150,'·':183,'\u00a0':32};
+  let o = '';
+  for(const c of String(s)){
+    const n = c.charCodeAt(0);
+    if(c==='('||c===')'||c==='\\') o += '\\' + c;
+    else if(n < 128) o += c;
+    else o += '\\' + (m[c]||63).toString(8).padStart(3,'0');
+  }
+  return o;
+}
+function makePDF(lines){
+  let content = 'BT /F1 11 Tf 14 TL 50 800 Td ';
+  lines.forEach(l => { content += '(' + pdfEsc(l) + ') Tj T* '; });
+  content += 'ET';
+  const objs = [
+    '<< /Type /Catalog /Pages 2 0 R >>',
+    '<< /Type /Pages /Kids [3 0 R] /Count 1 >>',
+    '<< /Type /Page /Parent 2 0 R /MediaBox [0 0 595 842] /Contents 4 0 R /Resources << /Font << /F1 5 0 R >> >> >>',
+    '<< /Length ' + content.length + ' >>\nstream\n' + content + '\nendstream',
+    '<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica /Encoding /WinAnsiEncoding >>'
+  ];
+  let out = '%PDF-1.4\n';
+  const offs = [];
+  objs.forEach((o,i) => { offs.push(out.length); out += (i+1) + ' 0 obj\n' + o + '\nendobj\n'; });
+  const xref = out.length;
+  out += 'xref\n0 ' + (objs.length+1) + '\n0000000000 65535 f \n';
+  offs.forEach(o => { out += String(o).padStart(10,'0') + ' 00000 n \n'; });
+  out += 'trailer\n<< /Size ' + (objs.length+1) + ' /Root 1 0 R >>\nstartxref\n' + xref + '\n%%EOF';
+  return new Uint8Array(Array.from(out, c => c.charCodeAt(0) & 255));
+}
+async function kostTeilen(){
+  const k = window.kostRows;
+  if(!k){ toast('Erst einen Auftrag wählen'); return; }
+  const lines = ['Materialkosten: ' + k.name, ' '].concat(k.rows.map(r => r.name + ' | ' + r.menge + ' Stk. | ' + eur(r.preis) + ' | ' + eur(r.gesamt)), [' ', 'Summe: ' + eur(k.summe)]);
+  const file = new File([makePDF(lines)], 'materialkosten.pdf', {type:'application/pdf'});
+  if(navigator.canShare && navigator.canShare({files:[file]})){
+    try{ await navigator.share({title:'Materialkosten', files:[file]}); return; }
+    catch(e){ if(e.name === 'AbortError') return; }
+  }
+  const u = URL.createObjectURL(file);
+  const l = document.createElement('a');
+  l.href = u; l.download = 'materialkosten.pdf'; document.body.appendChild(l); l.click(); l.remove();
+  setTimeout(()=>URL.revokeObjectURL(u), 1000);
+}
+
+/* ---------- Zeiten von Hand eingeben ---------- */
+function toLocalInput(ms){
+  if(!ms) return '';
+  const d = new Date(ms);
+  const p = n => String(n).padStart(2,'0');
+  return d.getFullYear()+'-'+p(d.getMonth()+1)+'-'+p(d.getDate())+'T'+p(d.getHours())+':'+p(d.getMinutes());
+}
+async function zeitenSpeichern(){
+  try{
+    const a = await getAuftrag(aktAuftrag);
+    const upd = {...a};
+    upd.name = $('#z_name').value.trim() || a.name;
+    upd.adresse = $('#z_adresse').value.trim();
+    upd.etage = $('#z_etage').value.trim();
+    const s = $('#z_start').value;
+    const e = $('#z_ende').value;
+    if(s) upd.begonnen = new Date(s).getTime();
+    if(e && a.status === 'erledigt') upd.erledigtUm = new Date(e).getTime();
+    if(upd.begonnen && upd.erledigtUm && upd.erledigtUm < upd.begonnen){ toast('Das Ende liegt vor dem Start'); return; }
+    await putAuftrag(upd);
+    toast('Zeiten gespeichert');
+    renderDetail();
+  }catch(err){ toast('Fehler: '+err.message); }
+}
+
+/* ---------- Start ---------- */
+(async()=>{
+  try{
+    await openDB();
+    tab('scan');
+    kameraStatus();
+    if('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(()=>{});
+  }catch(e){
+    document.body.insertAdjacentHTML('afterbegin','<p class="warn">Speicher konnte nicht geöffnet werden: '+esc(e.message)+'</p>');
+  }
+})();
+</script>
+</body>
+</html>
